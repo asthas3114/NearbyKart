@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AttenTrack+ | Smart 75% Bunk Predictor</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+    body { background: #0f172a; color: #f8fafc; padding: 20px; }
+    .container { max-width: 850px; margin: auto; }
+    header { text-align: center; margin-bottom: 25px; }
+    header h1 { color: #38bdf8; font-size: 2rem; }
+    header p { color: #94a3b8; font-size: 0.95rem; }
+
+    .add-box { background: #1e293b; padding: 15px; border-radius: 12px; display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 25px; }
+    .add-box input { flex: 1; min-width: 140px; padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: white; }
+    .add-box button { background: #38bdf8; color: #0f172a; font-weight: bold; border: none; padding: 10px 18px; border-radius: 8px; cursor: pointer; }
+    .add-box button:hover { background: #0284c7; color: white; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
+    .card { background: #1e293b; padding: 18px; border-radius: 14px; border: 1px solid #334155; position: relative; }
+    .card h3 { font-size: 1.2rem; margin-bottom: 6px; color: #f1f5f9; }
+    .stats { font-size: 0.9rem; color: #94a3b8; margin-bottom: 12px; }
+    .percent { font-size: 1.8rem; font-weight: bold; margin-bottom: 8px; }
+    .safe { color: #4ade80; }
+    .danger { color: #f87171; }
+
+    .bar-bg { background: #0f172a; height: 8px; border-radius: 10px; overflow: hidden; margin-bottom: 12px; }
+    .bar-fill { height: 100%; transition: width 0.3s ease; }
+
+    .advice { font-size: 0.85rem; padding: 8px; border-radius: 8px; background: #0f172a; margin-bottom: 14px; }
+    .actions { display: flex; gap: 8px; }
+    .actions button { flex: 1; padding: 8px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
+    .btn-present { background: #22c55e; color: #052e16; }
+    .btn-absent { background: #ef4444; color: white; }
+    .btn-del { position: absolute; top: 14px; right: 14px; background: transparent; color: #64748b; border: none; cursor: pointer; font-size: 1rem; }
+    .btn-del:hover { color: #f87171; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🎓 AttenTrack+ (PW IOI Edition)</h1>
+      <p>Track attendance & know exactly how many classes you can safely bunk!</p>
+    </header>
+
+    <div class="add-box">
+      <input type="text" id="subName" placeholder="Subject (e.g. C++ / Web Dev)" />
+      <input type="number" id="attended" placeholder="Attended Classes" min="0" />
+      <input type="number" id="total" placeholder="Total Classes" min="1" />
+      <button onclick="addSubject()">+ Add Subject</button>
+    </div>
+
+    <div class="grid" id="subjectGrid"></div>
+  </div>
+
+  <script>
+    let subjects = JSON.parse(localStorage.getItem("ioi_attendance")) || [
+      { name: "Web Development", attended: 18, total: 20 },
+      { name: "C++ Programming", attended: 14, total: 20 },
+      { name: "Discrete Maths", attended: 15, total: 20 }
+    ];
+
+    function saveAndRender() {
+      localStorage.setItem("ioi_attendance", JSON.stringify(subjects));
+      const grid = document.getElementById("subjectGrid");
+      grid.innerHTML = "";
+
+      subjects.forEach((sub, index) => {
+        const pct = ((sub.attended / sub.total) * 100).toFixed(1);
+        const isSafe = pct >= 75;
+
+        // Calculate safe bunks or classes needed for 75%
+        let adviceText = "";
+        if (isSafe) {
+          const bunks = Math.floor((sub.attended - 0.75 * sub.total) / 0.75);
+          adviceText = bunks > 0
+            ? `✅ Safe! You can bunk next <b>${bunks}</b> class(es).`
+            : `⚠️ On the edge! Don't miss the next class.`;
+        } else {
+          const needed = Math.ceil((0.75 * sub.total - sub.attended) / 0.25);
+          adviceText = `🚨 Shortage! Attend next <b>${needed}</b> class(es) for 75%.`;
+        }
+
+        grid.innerHTML += `
+          <div class="card">
+            <button class="btn-del" onclick="deleteSub(${index})">✖</button>
+            <h3>${sub.name}</h3>
+            <div class="stats">Attended: ${sub.attended} / ${sub.total}</div>
+            <div class="percent ${isSafe ? 'safe' : 'danger'}">${pct}%</div>
+            <div class="bar-bg">
+              <div class="bar-fill" style="width:${Math.min(pct, 100)}%; background:${isSafe ? '#4ade80' : '#f87171'}"></div>
+            </div>
+            <div class="advice">${adviceText}</div>
+            <div class="actions">
+              <button class="btn-present" onclick="mark(${index}, true)">+ Attended</button>
+              <button class="btn-absent" onclick="mark(${index}, false)">+ Missed</button>
+            </div>
+          </div>
+        `;
+      });
+    }
+
+    function addSubject() {
+      const name = document.getElementById("subName").value.trim();
+      const attended = parseInt(document.getElementById("attended").value);
+      const total = parseInt(document.getElementById("total").value);
+
+      if (!name || isNaN(attended) || isNaN(total) || total <= 0 || attended > total) {
+        alert("Please enter valid numbers (Attended cannot be greater than Total).");
+        return;
+      }
+      subjects.push({ name, attended, total });
+      document.getElementById("subName").value = "";
+      document.getElementById("attended").value = "";
+      document.getElementById("total").value = "";
+      saveAndRender();
+    }
+
+    function mark(index, isPresent) {
+      subjects[index].total += 1;
+      if (isPresent) subjects[index].attended += 1;
+      saveAndRender();
+    }
+
+    function deleteSub(index) {
+      subjects.splice(index, 1);
+      saveAndRender();
+    }
+
+    saveAndRender();
+  </script>
+</body>
+</html>

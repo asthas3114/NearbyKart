@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TeamUp IOI | Hackathon Squad Builder</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+    body { background: #090d16; color: #f1f5f9; padding: 20px; }
+    .container { max-width: 950px; margin: auto; }
+    header { text-align: center; margin-bottom: 24px; }
+    header h1 { color: #a855f7; font-size: 2rem; }
+    header p { color: #94a3b8; }
+
+    .form-box { background: #131b2e; padding: 16px; border-radius: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 20px; border: 1px solid #1e293b; }
+    input, select { padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #090d16; color: white; }
+    .btn-primary { background: #a855f7; color: white; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; padding: 10px; }
+    .btn-primary:hover { background: #9333ea; }
+
+    .filters { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+    .filter-btn { background: #1e293b; color: #cbd5e1; border: none; padding: 8px 14px; border-radius: 20px; cursor: pointer; }
+    .filter-btn.active { background: #a855f7; color: white; font-weight: bold; }
+
+    .squad-bar { background: #1e1b4b; border: 1px solid #4f46e5; padding: 14px; border-radius: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+    .card { background: #131b2e; padding: 16px; border-radius: 12px; border: 1px solid #1e293b; }
+    .badge { display: inline-block; background: #3b0764; color: #e9d5ff; padding: 4px 10px; border-radius: 12px; font-size: 0.8rem; margin: 8px 0; }
+    .card p { font-size: 0.85rem; color: #94a3b8; margin-bottom: 12px; }
+    .btn-select { width: 100%; padding: 8px; border-radius: 8px; border: 1px solid #a855f7; background: transparent; color: #d8b4fe; cursor: pointer; font-weight: bold; }
+    .btn-select.selected { background: #22c55e; border-color: #22c55e; color: #052e16; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🚀 TeamUp IOI — Hackathon Teammate Finder</h1>
+      <p>Find coders, designers & pitchers for Innovation Carnival</p>
+    </header>
+
+    <!-- Add Profile -->
+    <div class="form-box">
+      <input type="text" id="pName" placeholder="Your Name" />
+      <input type="text" id="pBatch" placeholder="Batch / Room (e.g. SOT26 - H2)" />
+      <select id="pRole">
+        <option value="Frontend Dev">Frontend Dev</option>
+        <option value="UI/UX Designer">UI/UX Designer</option>
+        <option value="Pitch & Presenter">Pitch & Presenter</option>
+        <option value="AI / Logic Builder">AI / Logic Builder</option>
+      </select>
+      <input type="text" id="pSkills" placeholder="Skills (HTML, Canva, Python)" />
+      <button class="btn-primary" onclick="addMember()">+ Join Pool</button>
+    </div>
+
+    <!-- Squad Bar -->
+    <div class="squad-bar">
+      <div><strong>Your Hackathon Squad (<span id="squadCount">0</span>/4):</strong> <span id="squadNames">None selected</span></div>
+      <button class="btn-primary" onclick="copyInvite()">📋 Copy Team Invite</button>
+    </div>
+
+    <!-- Filter Buttons -->
+    <div class="filters">
+      <button class="filter-btn active" onclick="filterRole('All', this)">All Roles</button>
+      <button class="filter-btn" onclick="filterRole('Frontend Dev', this)">Frontend Dev</button>
+      <button class="filter-btn" onclick="filterRole('UI/UX Designer', this)">UI/UX Designer</button>
+      <button class="filter-btn" onclick="filterRole('Pitch & Presenter', this)">Pitch & Presenter</button>
+      <button class="filter-btn" onclick="filterRole('AI / Logic Builder', this)">AI / Logic Builder</button>
+    </div>
+
+    <div class="grid" id="memberGrid"></div>
+  </div>
+
+  <script>
+    let members = JSON.parse(localStorage.getItem("ioi_teamup")) || [
+      { id: 1, name: "Aarav Sharma", batch: "SOT26 - Room 204", role: "Frontend Dev", skills: "HTML, CSS, JS, Tailwind" },
+      { id: 2, name: "Ananya Verma", batch: "SOT26 - Girls Hostel", role: "UI/UX Designer", skills: "Figma, Canva, Prototyping" },
+      { id: 3, name: "Rohan Das", batch: "SOT25 - Room 112", role: "AI / Logic Builder", skills: "Python, C++, Problem Solving" },
+      { id: 4, name: "Sneha Gupta", batch: "SOT26 - Room 308", role: "Pitch & Presenter", skills: "Public Speaking, Pitch Deck" }
+    ];
+
+    let selectedIds = [];
+    let currentFilter = "All";
+
+    function render() {
+      localStorage.setItem("ioi_teamup", JSON.stringify(members));
+      const grid = document.getElementById("memberGrid");
+      grid.innerHTML = "";
+
+      const filtered = currentFilter === "All" ? members : members.filter(m => m.role === currentFilter);
+
+      filtered.forEach(m => {
+        const isSelected = selectedIds.includes(m.id);
+        grid.innerHTML += `
+          <div class="card">
+            <h3>${m.name}</h3>
+            <div class="badge">${m.role}</div>
+            <p>📍 ${m.batch}<br/>🛠 Skills: ${m.skills}</p>
+            <button class="btn-select ${isSelected ? 'selected' : ''}" onclick="toggleSquad(${m.id})">
+              ${isSelected ? '✔ Added to Squad' : '+ Add to My Team'}
+            </button>
+          </div>
+        `;
+      });
+
+      const squadMembers = members.filter(m => selectedIds.includes(m.id));
+      document.getElementById("squadCount").innerText = squadMembers.length;
+      document.getElementById("squadNames").innerText = squadMembers.length
+        ? squadMembers.map(m => `${m.name} (${m.role})`).join(", ")
+        : "None selected";
+    }
+
+    function addMember() {
+      const name = document.getElementById("pName").value.trim();
+      const batch = document.getElementById("pBatch").value.trim();
+      const role = document.getElementById("pRole").value;
+      const skills = document.getElementById("pSkills").value.trim();
+
+      if (!name || !batch || !skills) return alert("Please fill all details!");
+      members.unshift({ id: Date.now(), name, batch, role, skills });
+      document.getElementById("pName").value = "";
+      document.getElementById("pBatch").value = "";
+      document.getElementById("pSkills").value = "";
+      render();
+    }
+
+    function toggleSquad(id) {
+      if (selectedIds.includes(id)) {
+        selectedIds = selectedIds.filter(item => item !== id);
+      } else {
+        if (selectedIds.length >= 4) return alert("Max 4 members allowed in a hackathon squad!");
+        selectedIds.push(id);
+      }
+      render();
+    }
+
+    function filterRole(role, btn) {
+      currentFilter = role;
+      document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      render();
+    }
+
+    function copyInvite() {
+      if (!selectedIds.length) return alert("Select at least 1 teammate first!");
+      const names = members.filter(m => selectedIds.includes(m.id)).map(m => `${m.name} (${m.role})`).join("\n- ");
+      const msg = `Hey! Let's team up for Innovation Carnival 🚀\nSelected Squad:\n- ${names}`;
+      navigator.clipboard.writeText(msg);
+      alert("Team invite copied! Paste it in your WhatsApp group.");
+    }
+
+    render();
+  </script>
+</body>
+</html>
